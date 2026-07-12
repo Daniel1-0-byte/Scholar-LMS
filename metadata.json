@@ -1,6 +1,8 @@
 {
-  "name": "Scholar",
-  "description": "A comprehensive learning management system for multi-school admin oversight, school-level performance analytics, teacher gradebooks, and department faculty collaboration.",
+  "name": "Scholar LMS",
+  "description": "A comprehensive learning management system for multi-school admin oversight, school-level performance analytics, teacher gradebooks, attendance tracking, and department faculty collaboration.",
+  "version": "1.0.0",
+  "author": "Scholar LMS Team",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": []
 }
