@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 import { School, Teacher, Student, GradeRecord, AttendanceRecord, CourseMaterial, FacultyMessage, FacultyReply, AbsenteeReport, AppUser, ManagementMember } from './types';
 import {
   initialSchools,
@@ -7,9 +8,11 @@ import {
   initialGrades,
   initialAttendance,
   initialMaterials,
-  initialMessages
+  initialMessages,
+  loadDemoData
 } from './initialData';
 import { generateDefaultSchoolData } from './utils/curriculum';
+import { safeJsonParse, initializeGoogleAuthConfig } from './utils/auth';
 
 // Component Imports
 import AdminPanel from './components/AdminPanel';
@@ -47,7 +50,7 @@ export default function App() {
   // ─── AUTHENTICATION STATE & SESSION PERSISTENCE ─────────────────────────────
   const [currentUser, setCurrentUser] = useState<AppUser | null>(() => {
     const saved = localStorage.getItem('scholar_logged_in_user');
-    return saved ? JSON.parse(saved) : null;
+    return saved ? safeJsonParse(saved, null) : null;
   });
 
   // Custom non-blocking confirmation dialog state (bypasses iframe sandbox block)
@@ -64,50 +67,55 @@ export default function App() {
   // ─── STATE INITIALIZATION FROM LOCAL STORAGE ───────────────────────────────
   const [schools, setSchools] = useState<School[]>(() => {
     const saved = localStorage.getItem('scholar_schools');
-    return saved ? JSON.parse(saved) : initialSchools;
+    return saved ? safeJsonParse(saved, initialSchools) : initialSchools;
   });
 
   const [teachers, setTeachers] = useState<Teacher[]>(() => {
     const saved = localStorage.getItem('scholar_teachers');
-    return saved ? JSON.parse(saved) : initialTeachers;
+    return saved ? safeJsonParse(saved, initialTeachers) : initialTeachers;
   });
 
   const [students, setStudents] = useState<Student[]>(() => {
     const saved = localStorage.getItem('scholar_students');
-    return saved ? JSON.parse(saved) : initialStudents;
+    return saved ? safeJsonParse(saved, initialStudents) : initialStudents;
   });
 
   const [grades, setGrades] = useState<GradeRecord[]>(() => {
     const saved = localStorage.getItem('scholar_grades');
-    return saved ? JSON.parse(saved) : initialGrades;
+    return saved ? safeJsonParse(saved, initialGrades) : initialGrades;
   });
 
   const [attendance, setAttendance] = useState<AttendanceRecord[]>(() => {
     const saved = localStorage.getItem('scholar_attendance');
-    return saved ? JSON.parse(saved) : initialAttendance;
+    return saved ? safeJsonParse(saved, initialAttendance) : initialAttendance;
   });
 
   const [materials, setMaterials] = useState<CourseMaterial[]>(() => {
     const saved = localStorage.getItem('scholar_materials');
-    return saved ? JSON.parse(saved) : initialMaterials;
+    return saved ? safeJsonParse(saved, initialMaterials) : initialMaterials;
   });
 
   const [discussions, setDiscussions] = useState<FacultyMessage[]>(() => {
     const saved = localStorage.getItem('scholar_discussions');
-    return saved ? JSON.parse(saved) : initialMessages;
+    return saved ? safeJsonParse(saved, initialMessages) : initialMessages;
   });
 
   const [absenteeReports, setAbsenteeReports] = useState<AbsenteeReport[]>(() => {
     const saved = localStorage.getItem('scholar_absentee_reports');
-    return saved ? JSON.parse(saved) : [];
+    return saved ? safeJsonParse(saved, []) : [];
   });
 
   const [managementMembers, setManagementMembers] = useState<ManagementMember[]>(() => {
     const saved = localStorage.getItem('scholar_management_members');
-    return saved ? JSON.parse(saved) : [];
+    return saved ? safeJsonParse(saved, []) : [];
   });
 
-  // ─── SYNCHRONIZATION EFFECTS ────────────────────────────────────────────────
+  // ─── INITIALIZATION & SYNCHRONIZATION EFFECTS ──────────────────────────────
+  useEffect(() => {
+    // Initialize Google OAuth configuration on app load
+    initializeGoogleAuthConfig();
+  }, []);
+
   useEffect(() => {
     localStorage.setItem('scholar_schools', JSON.stringify(schools));
   }, [schools]);
@@ -169,26 +177,26 @@ export default function App() {
     // Default workspace viewport based on logged-in user role
     const savedUserStr = localStorage.getItem('scholar_logged_in_user');
     if (savedUserStr) {
-      const savedUser = JSON.parse(savedUserStr);
-      if (savedUser.role === 'school_management') return 'school_management';
-      if (savedUser.role === 'teacher') return 'teacher';
+      const savedUser = safeJsonParse(savedUserStr, null);
+      if (savedUser && savedUser.role === 'school_management') return 'school_management';
+      if (savedUser && savedUser.role === 'teacher') return 'teacher';
     }
     return 'admin';
   });
 
   const [selectedSchoolId, setSelectedSchoolId] = useState<string>(() => {
     const saved = localStorage.getItem('scholar_schools');
-    const parsedSchools = saved ? JSON.parse(saved) : initialSchools;
+    const parsedSchools = saved ? safeJsonParse(saved, initialSchools) : initialSchools;
     return parsedSchools[0]?.id || '';
   });
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>(() => {
     const saved = localStorage.getItem('scholar_teachers');
-    const parsedTeachers = saved ? JSON.parse(saved) : initialTeachers;
+    const parsedTeachers = saved ? safeJsonParse(saved, initialTeachers) : initialTeachers;
     return parsedTeachers[0]?.id || '';
   });
   const [selectedDepartment, setSelectedDepartment] = useState<string>(() => {
     const saved = localStorage.getItem('scholar_schools');
-    const parsedSchools = saved ? JSON.parse(saved) : initialSchools;
+    const parsedSchools = saved ? safeJsonParse(saved, initialSchools) : initialSchools;
     return parsedSchools[0]?.departments?.[0] || 'Mathematics';
   });
 
@@ -501,13 +509,18 @@ export default function App() {
   };
 
   if (!currentUser) {
+    const clientId = typeof localStorage !== 'undefined' 
+      ? localStorage.getItem('scholar_google_client_id') || (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || ''
+      : '';
+    
     return (
-      <AuthScreen
-        schools={schools}
-        teachers={teachers}
-        onLoginSuccess={handleLoginSuccess}
-        onRegisterSchoolInline={handleRegisterSchoolInline}
-      />
+      <GoogleOAuthProvider clientId={clientId}>
+        <AuthScreen
+          schools={schools}
+          teachers={teachers}
+          onLoginSuccess={handleLoginSuccess}
+        />
+      </GoogleOAuthProvider>
     );
   }
 

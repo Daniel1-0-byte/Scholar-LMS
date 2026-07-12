@@ -108,6 +108,21 @@ export interface AppUser {
   schoolId?: string; // If school_management or teacher
   teacherId?: string; // If teacher
   passwordHash?: string;
+  emailVerified?: boolean;
+  emailVerificationToken?: string;
+  googleId?: string; // For OAuth users
+}
+
+export interface PendingRegistration {
+  id: string;
+  email: string;
+  fullName: string;
+  role: 'school_management' | 'teacher';
+  passwordHash: string;
+  schoolId?: string;
+  verificationToken: string;
+  createdAt: string;
+  expiresAt: string;
 }
 
 
