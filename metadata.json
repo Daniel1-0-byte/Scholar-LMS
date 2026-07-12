@@ -1,0 +1,6 @@
+{
+  "name": "Scholar",
+  "description": "A comprehensive learning management system for multi-school admin oversight, school-level performance analytics, teacher gradebooks, and department faculty collaboration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
