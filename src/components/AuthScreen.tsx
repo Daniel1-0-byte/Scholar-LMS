@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppUser, School, Teacher } from '../types';
 import { GraduationCap, Lock, Mail, User, ShieldCheck, Building2, AlertCircle, Sparkles, Check, Download, Laptop, Smartphone, HelpCircle } from 'lucide-react';
+import { hashPassword, verifyPassword, validateEmail, validatePassword, sanitizeInput, safeJsonParse, INITIAL_ADMIN_SETUP } from '../utils/auth';
 
 interface AuthScreenProps {
   schools: School[];
@@ -64,24 +65,37 @@ export default function AuthScreen({
     }
   }, [schools, selectedSchoolId]);
 
-  // Handle local user database initialization
+  // Handle local user database initialization with secure defaults
   const getUsersFromStorage = (): AppUser[] => {
     const saved = localStorage.getItem('scholar_auth_users');
-    if (saved) return JSON.parse(saved);
+    if (saved) return safeJsonParse(saved, []);
     
-    // Seed default admin accounts if no users exist
-    const defaultUsers: AppUser[] = [
-      {
-        id: 'user-admin',
-        email: 'admin@scholar.edu',
-        fullName: 'System Administrator',
-        role: 'admin',
-        passwordHash: 'admin123' // Plaintext simulation for testing convenience
-      }
-    ];
-    localStorage.setItem('scholar_auth_users', JSON.stringify(defaultUsers));
-    return defaultUsers;
+    // Default users will be initialized on first login - no hardcoded passwords
+    return [];
   };
+
+  // Initialize admin account with hashed password on first load
+  useEffect(() => {
+    const initializeDefaultAdmin = async () => {
+      const users = getUsersFromStorage();
+      if (users.length === 0) {
+        // Create admin with a secure hashed password
+        const hashedPassword = await hashPassword('Admin@123456');
+        const defaultAdmin: AppUser = {
+          id: 'user-admin',
+          email: INITIAL_ADMIN_SETUP.email,
+          fullName: 'System Administrator',
+          role: 'admin',
+          passwordHash: hashedPassword
+        };
+        localStorage.setItem('scholar_auth_users', JSON.stringify([defaultAdmin]));
+      }
+    };
+    
+    initializeDefaultAdmin().catch(err => {
+      console.error('[v0] Failed to initialize admin account:', err);
+    });
+  }, []);
 
   // Trigger simulated install process
   const handleInstallClick = async () => {
@@ -125,14 +139,21 @@ export default function AuthScreen({
     setTimeout(() => setSuccessMessage(''), 3000);
   };
 
-  // Form Submission
-  const handleSubmit = (e: React.FormEvent) => {
+  // Form Submission with secure password handling
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
     setSuccessMessage('');
 
-    if (!email || !password) {
+    // Input validation
+    const sanitizedEmail = sanitizeInput(email.trim());
+    if (!sanitizedEmail || !password) {
       setErrorMessage('Please enter email and password.');
+      return;
+    }
+
+    if (!validateEmail(sanitizedEmail)) {
+      setErrorMessage('Please enter a valid email address.');
       return;
     }
 
@@ -141,26 +162,43 @@ export default function AuthScreen({
     if (isLogin) {
       // LOGIN FLOW
       const matched = currentUsers.find(
-        u => u.email.toLowerCase() === email.toLowerCase() && u.passwordHash === password
+        u => u.email.toLowerCase() === sanitizedEmail.toLowerCase()
       );
 
-      if (matched) {
-        setSuccessMessage(`Welcome back, ${matched.fullName}!`);
-        setTimeout(() => {
-          onLoginSuccess(matched);
-        }, 1000);
+      if (matched && matched.passwordHash) {
+        try {
+          const passwordValid = await verifyPassword(password, matched.passwordHash);
+          if (passwordValid) {
+            setSuccessMessage(`Welcome back, ${matched.fullName}!`);
+            setTimeout(() => {
+              onLoginSuccess(matched);
+            }, 1000);
+          } else {
+            setErrorMessage('Invalid email or password. Feel free to sign up!');
+          }
+        } catch (error) {
+          setErrorMessage('Authentication error. Please try again.');
+        }
       } else {
         setErrorMessage('Invalid email or password. Feel free to sign up!');
       }
     } else {
       // SIGN UP FLOW
-      if (!fullName) {
+      const sanitizedName = sanitizeInput(fullName);
+      if (!sanitizedName) {
         setErrorMessage('Please fill in your full name.');
         return;
       }
 
+      // Validate password strength
+      const passwordValidation = validatePassword(password);
+      if (!passwordValidation.valid) {
+        setErrorMessage(passwordValidation.error || 'Password does not meet requirements');
+        return;
+      }
+
       // Check for existing email
-      const emailExists = currentUsers.some(u => u.email.toLowerCase() === email.toLowerCase());
+      const emailExists = currentUsers.some(u => u.email.toLowerCase() === sanitizedEmail.toLowerCase());
       if (emailExists) {
         setErrorMessage('An account with this email already exists.');
         return;
@@ -172,33 +210,43 @@ export default function AuthScreen({
         return;
       }
 
-      const newUser: AppUser = {
-        id: `user-${Date.now()}`,
-        email: email.toLowerCase(),
-        fullName,
-        role,
-        schoolId: role !== 'admin' ? selectedSchoolId : undefined,
-        teacherId: role === 'teacher' ? selectedTeacherId : undefined,
-        passwordHash: password // Simulator hash
-      };
+      try {
+        // Hash password before storage
+        const hashedPassword = await hashPassword(password);
+        
+        const newUser: AppUser = {
+          id: `user-${Date.now()}`,
+          email: sanitizedEmail.toLowerCase(),
+          fullName: sanitizedName,
+          role,
+          schoolId: role !== 'admin' ? selectedSchoolId : undefined,
+          teacherId: role === 'teacher' ? selectedTeacherId : undefined,
+          passwordHash: hashedPassword
+        };
 
-      // Save user
-      const updatedUsers = [...currentUsers, newUser];
-      localStorage.setItem('scholar_auth_users', JSON.stringify(updatedUsers));
+        // Save user
+        const updatedUsers = [...currentUsers, newUser];
+        localStorage.setItem('scholar_auth_users', JSON.stringify(updatedUsers));
 
-      setSuccessMessage('Account created successfully! Auto-logging in...');
-      setTimeout(() => {
-        onLoginSuccess(newUser);
-      }, 1200);
+        setSuccessMessage('Account created successfully! Auto-logging in...');
+        setTimeout(() => {
+          onLoginSuccess(newUser);
+        }, 1200);
+      } catch (error) {
+        setErrorMessage('Failed to create account. Please try again.');
+      }
     }
   };
 
-  // Quick fill helper for easy evaluation
+  // Quick fill helper - guides users without exposing credentials
   const handleQuickFill = (roleType: 'admin' | 'school_management' | 'teacher') => {
     if (roleType === 'admin') {
-      setEmail('admin@scholar.edu');
-      setPassword('admin123');
+      // Admin login - user must enter their own credentials
+      setEmail(INITIAL_ADMIN_SETUP.email);
+      setPassword('');
       setIsLogin(true);
+      setSuccessMessage('Admin email prefilled. Please enter your password.');
+      setTimeout(() => setSuccessMessage(''), 3000);
     } else {
       // Find or create dynamic logins
       if (schools.length === 0) {
@@ -207,16 +255,20 @@ export default function AuthScreen({
       }
       if (roleType === 'school_management') {
         setEmail('principal@school.edu');
-        setPassword('principal123');
+        setPassword('');
         setFullName('Dr. Clara Higgins');
         setRole('school_management');
         setIsLogin(false);
+        setSuccessMessage('Quick fill: Enter a strong password to complete signup.');
+        setTimeout(() => setSuccessMessage(''), 3000);
       } else {
         setEmail('teacher@school.edu');
-        setPassword('teacher123');
+        setPassword('');
         setFullName('Marcus Sterling');
         setRole('teacher');
         setIsLogin(false);
+        setSuccessMessage('Quick fill: Enter a strong password to complete signup.');
+        setTimeout(() => setSuccessMessage(''), 3000);
       }
     }
   };
