@@ -98,11 +98,17 @@ export function sanitizeInput(input: string, maxLength: number = 255): string {
 }
 
 /**
- * Generate secure default admin credentials for initial setup
- * IMPORTANT: Change these immediately in production!
+ * Initialize Google OAuth configuration from environment variables
  */
-export const INITIAL_ADMIN_SETUP = {
-  email: 'admin@scholar.edu',
-  // Password should be hashed before storage
-  // Default instructions: Change on first login
-};
+export function initializeGoogleAuthConfig(): void {
+  try {
+    // Try to get from import.meta.env (Vite environment)
+    const clientId = (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || '';
+    const adminEmails = (import.meta as any).env?.VITE_GOOGLE_ADMIN_EMAILS || '';
+    
+    if (clientId) localStorage.setItem('scholar_google_client_id', clientId);
+    if (adminEmails) localStorage.setItem('scholar_admin_emails', adminEmails);
+  } catch (error) {
+    console.error('[v0] Failed to initialize Google Auth config:', error);
+  }
+}

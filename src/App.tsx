@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 import { School, Teacher, Student, GradeRecord, AttendanceRecord, CourseMaterial, FacultyMessage, FacultyReply, AbsenteeReport, AppUser, ManagementMember } from './types';
 import {
   initialSchools,
@@ -7,10 +8,11 @@ import {
   initialGrades,
   initialAttendance,
   initialMaterials,
-  initialMessages
+  initialMessages,
+  loadDemoData
 } from './initialData';
 import { generateDefaultSchoolData } from './utils/curriculum';
-import { safeJsonParse } from './utils/auth';
+import { safeJsonParse, initializeGoogleAuthConfig } from './utils/auth';
 
 // Component Imports
 import AdminPanel from './components/AdminPanel';
@@ -108,7 +110,12 @@ export default function App() {
     return saved ? safeJsonParse(saved, []) : [];
   });
 
-  // ─── SYNCHRONIZATION EFFECTS ────────────────────────────────────────────────
+  // ─── INITIALIZATION & SYNCHRONIZATION EFFECTS ──────────────────────────────
+  useEffect(() => {
+    // Initialize Google OAuth configuration on app load
+    initializeGoogleAuthConfig();
+  }, []);
+
   useEffect(() => {
     localStorage.setItem('scholar_schools', JSON.stringify(schools));
   }, [schools]);
@@ -502,13 +509,18 @@ export default function App() {
   };
 
   if (!currentUser) {
+    const clientId = typeof localStorage !== 'undefined' 
+      ? localStorage.getItem('scholar_google_client_id') || (import.meta as any).env?.VITE_GOOGLE_CLIENT_ID || ''
+      : '';
+    
     return (
-      <AuthScreen
-        schools={schools}
-        teachers={teachers}
-        onLoginSuccess={handleLoginSuccess}
-        onRegisterSchoolInline={handleRegisterSchoolInline}
-      />
+      <GoogleOAuthProvider clientId={clientId}>
+        <AuthScreen
+          schools={schools}
+          teachers={teachers}
+          onLoginSuccess={handleLoginSuccess}
+        />
+      </GoogleOAuthProvider>
     );
   }
 

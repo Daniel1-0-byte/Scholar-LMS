@@ -1,9 +1,13 @@
 import { School, Teacher, Student, GradeRecord, AttendanceRecord, CourseMaterial, FacultyMessage } from './types';
 import { generateDefaultSchoolData } from './utils/curriculum';
 
+// Demo data is now optional and not auto-loaded
+// Use loadDemoData() function to populate sample data for testing
+
 const schoolId = 'school-nacca-demo';
 
-export const initialSchools: School[] = [
+// Sample/Demo Data - Can be loaded optionally
+const demoSchools: School[] = [
   {
     id: schoolId,
     name: 'Accra NaCCA Demonstration School',
@@ -16,12 +20,12 @@ export const initialSchools: School[] = [
 
 const seeded = generateDefaultSchoolData(schoolId);
 
-export const initialTeachers: Teacher[] = seeded.teachers;
-export const initialStudents: Student[] = seeded.students;
-export const initialGrades: GradeRecord[] = seeded.grades;
-export const initialAttendance: AttendanceRecord[] = seeded.attendance;
+const demoTeachers: Teacher[] = seeded.teachers;
+const demoStudents: Student[] = seeded.students;
+const demoGrades: GradeRecord[] = seeded.grades;
+const demoAttendance: AttendanceRecord[] = seeded.attendance;
 
-export const initialMaterials: CourseMaterial[] = [
+const demoMaterials: CourseMaterial[] = [
   {
     id: 'mat-1',
     schoolId,
@@ -46,7 +50,7 @@ export const initialMaterials: CourseMaterial[] = [
   }
 ];
 
-export const initialMessages: FacultyMessage[] = [
+const demoMessages: FacultyMessage[] = [
   {
     id: 'msg-1',
     schoolId,
@@ -66,3 +70,36 @@ export const initialMessages: FacultyMessage[] = [
     ]
   }
 ];
+
+// Initialize with empty data - no demo data by default
+export const initialSchools: School[] = [];
+export const initialTeachers: Teacher[] = [];
+export const initialStudents: Student[] = [];
+export const initialGrades: GradeRecord[] = [];
+export const initialAttendance: AttendanceRecord[] = [];
+export const initialMaterials: CourseMaterial[] = [];
+export const initialMessages: FacultyMessage[] = [];
+
+/**
+ * Load demo data into localStorage for testing
+ * This is optional and should be triggered by the user or admin
+ */
+export const loadDemoData = (): {
+  schools: School[];
+  teachers: Teacher[];
+  students: Student[];
+  grades: GradeRecord[];
+  attendance: AttendanceRecord[];
+  materials: CourseMaterial[];
+  messages: FacultyMessage[];
+} => {
+  return {
+    schools: demoSchools,
+    teachers: demoTeachers,
+    students: demoStudents,
+    grades: demoGrades,
+    attendance: demoAttendance,
+    materials: demoMaterials,
+    messages: demoMessages
+  };
+};
