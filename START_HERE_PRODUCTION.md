@@ -170,7 +170,7 @@ Value: [Your SES SMTP password]
 **Test It:**
 
 1. Click your project name in Vercel
-2. Copy the production URL (like `https://scholar-lms.vercel.app`)
+2. Copy the production URL (like `https://scholar-lms-tau.vercel.app`)
 3. Open URL in browser
 4. Click "Sign in with Google"
 5. Sign in with your admin email from Step 1

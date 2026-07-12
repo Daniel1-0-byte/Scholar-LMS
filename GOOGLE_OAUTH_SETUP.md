@@ -44,7 +44,7 @@ This guide walks you through setting up Google OAuth 2.0 authentication for the 
 7. Under "Authorized JavaScript origins", add:
    - `http://localhost:3001` (for local development)
    - `http://localhost:5173` (if using Vite default port)
-   - Your production URL (e.g., `https://scholar-lms.vercel.app`)
+   - Your production URL (e.g., `https://scholar-lms-tau.vercel.app`)
 8. Under "Authorized redirect URIs", add the same URLs
 9. Click "CREATE"
 10. Copy the **Client ID** - you'll need this next
